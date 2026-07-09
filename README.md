@@ -99,7 +99,7 @@ Sherlock solves this by combining **multiple weak signals** — name matching, b
 
 ```bash
 # Clone the repository
-git clone https://github.com/YOUR_USERNAME/sherlock.git
+git clone https://github.com/shannu1247/sherlock.git
 cd sherlock
 
 # Create virtual environment
