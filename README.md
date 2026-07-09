@@ -268,10 +268,4 @@ sherlock/
 
 ---
 
-## 📄 License
-
-MIT
-
----
-
 Built with ❤️ for the Sherlock Internship Challenge
