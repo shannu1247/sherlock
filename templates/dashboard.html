@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sherlock — AI Candidate Identifier</title>
+    <meta name="description" content="Real-time AI-powered interview candidate identification system">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        /* ── Reset & Variables ─────────────────────────────────── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg-primary: #0a0e1a;
+            --bg-secondary: #111827;
+            --bg-card: #1a1f35;
+            --bg-card-hover: #222845;
+            --bg-glass: rgba(26, 31, 53, 0.7);
+            --border: rgba(255, 255, 255, 0.06);
+            --border-glow: rgba(99, 102, 241, 0.3);
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --accent: #6366f1;
+            --accent-light: #818cf8;
+            --accent-glow: rgba(99, 102, 241, 0.15);
+            --green: #22c55e;
+            --green-glow: rgba(34, 197, 94, 0.15);
+            --yellow: #eab308;
+            --yellow-glow: rgba(234, 179, 8, 0.15);
+            --orange: #f97316;
+            --red: #ef4444;
+            --red-glow: rgba(239, 68, 68, 0.15);
+            --cyan: #06b6d4;
+            --purple: #a855f7;
+            --radius: 12px;
+            --radius-sm: 8px;
+            --radius-lg: 16px;
+            --shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
+            --shadow-glow: 0 0 30px rgba(99, 102, 241, 0.1);
+            --transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ── Background Effects ─────────────────────────────────── */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle at 30% 20%, rgba(99, 102, 241, 0.04) 0%, transparent 50%),
+                        radial-gradient(circle at 70% 80%, rgba(168, 85, 247, 0.03) 0%, transparent 50%),
+                        radial-gradient(circle at 50% 50%, rgba(6, 182, 212, 0.02) 0%, transparent 60%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ── Header ────────────────────────────────────────────── */
+        .header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(10, 14, 26, 0.85);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border);
+            padding: 0 2rem;
+        }
+
+        .header-inner {
+            max-width: 1600px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 64px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, var(--accent), var(--purple));
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
+        }
+
+        .logo-text {
+            font-weight: 700;
+            font-size: 1.25rem;
+            letter-spacing: -0.02em;
+        }
+
+        .logo-text span {
+            color: var(--accent-light);
+        }
+
+        .header-status {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-muted);
+        }
+
+        .status-dot.active {
+            background: var(--green);
+            box-shadow: 0 0 8px var(--green);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* ── Main Layout ──────────────────────────────────────── */
+        .main {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 1.5rem 2rem;
+            display: grid;
+            grid-template-columns: 320px 1fr 380px;
+            gap: 1.5rem;
+            position: relative;
+            z-index: 1;
+            min-height: calc(100vh - 64px);
+        }
+
+        /* ── Sidebar (Left) ───────────────────────────────────── */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1.25rem;
+            transition: var(--transition);
+        }
+
+        .card:hover {
+            border-color: var(--border-glow);
+        }
+
+        .card-title {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .scenario-card {
+            padding: 0.85rem 1rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: var(--transition);
+            margin-bottom: 0.5rem;
+        }
+
+        .scenario-card:hover {
+            background: var(--bg-card-hover);
+            border-color: var(--accent);
+            transform: translateX(4px);
+        }
+
+        .scenario-card.active {
+            border-color: var(--accent);
+            background: var(--accent-glow);
+            box-shadow: var(--shadow-glow);
+        }
+
+        .scenario-name {
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin-bottom: 4px;
+        }
+
+        .scenario-desc {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            line-height: 1.4;
+        }
+
+        .scenario-difficulty {
+            font-size: 0.7rem;
+            margin-top: 6px;
+        }
+
+        /* ── Controls ─────────────────────────────────────────── */
+        .controls {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 10px 18px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex: 1;
+            justify-content: center;
+        }
+
+        .btn:hover {
+            background: var(--bg-card-hover);
+            border-color: var(--accent);
+        }
+
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), var(--purple));
+            border: none;
+            color: white;
+            box-shadow: 0 2px 12px rgba(99, 102, 241, 0.3);
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 4px 20px rgba(99, 102, 241, 0.5);
+            transform: translateY(-1px);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #059669, #22c55e);
+            border: none;
+            color: white;
+        }
+
+        /* ── Metadata Card ────────────────────────────────────── */
+        .metadata-grid {
+            display: grid;
+            gap: 0.75rem;
+        }
+
+        .metadata-item {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .metadata-label {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .metadata-value {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text-primary);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .metadata-value.unknown {
+            color: var(--text-muted);
+            font-style: italic;
+        }
+
+        /* ── Center Panel ─────────────────────────────────────── */
+        .center {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        /* Participant Cards */
+        .participant-grid {
+            display: grid;
+            gap: 1rem;
+        }
+
+        .participant-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1.25rem;
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .participant-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, var(--text-muted), transparent);
+            transition: var(--transition);
+        }
+
+        .participant-card.candidate::before {
+            background: linear-gradient(90deg, transparent, var(--green), transparent);
+            box-shadow: 0 0 20px var(--green-glow);
+        }
+
+        .participant-card.candidate {
+            border-color: rgba(34, 197, 94, 0.3);
+            box-shadow: 0 0 30px var(--green-glow);
+        }
+
+        .participant-card.high::before {
+            background: linear-gradient(90deg, transparent, var(--green), transparent);
+        }
+
+        .participant-card.medium::before {
+            background: linear-gradient(90deg, transparent, var(--yellow), transparent);
+        }
+
+        .participant-card.low::before {
+            background: linear-gradient(90deg, transparent, var(--red), transparent);
+        }
+
+        .participant-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+
+        .participant-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .participant-avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 1rem;
+            background: linear-gradient(135deg, var(--accent), var(--purple));
+            color: white;
+            flex-shrink: 0;
+        }
+
+        .participant-name {
+            font-weight: 600;
+            font-size: 1rem;
+        }
+
+        .participant-meta {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 2px;
+        }
+
+        .participant-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+
+        .badge-webcam {
+            background: rgba(6, 182, 212, 0.15);
+            color: var(--cyan);
+        }
+
+        .badge-speaking {
+            background: rgba(34, 197, 94, 0.15);
+            color: var(--green);
+            animation: pulse 1.5s infinite;
+        }
+
+        .badge-screen {
+            background: rgba(168, 85, 247, 0.15);
+            color: var(--purple);
+        }
+
+        /* Confidence Display */
+        .confidence-section {
+            margin-top: 0.75rem;
+        }
+
+        .confidence-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+
+        .confidence-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .confidence-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            font-size: 1.5rem;
+        }
+
+        .confidence-value.high { color: var(--green); }
+        .confidence-value.medium { color: var(--yellow); }
+        .confidence-value.low { color: var(--orange); }
+        .confidence-value.very-low { color: var(--red); }
+
+        .confidence-bar-track {
+            width: 100%;
+            height: 6px;
+            background: var(--bg-secondary);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .confidence-bar-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1), background 0.5s ease;
+            position: relative;
+        }
+
+        .confidence-bar-fill.high {
+            background: linear-gradient(90deg, #059669, var(--green));
+            box-shadow: 0 0 10px var(--green-glow);
+        }
+
+        .confidence-bar-fill.medium {
+            background: linear-gradient(90deg, #ca8a04, var(--yellow));
+        }
+
+        .confidence-bar-fill.low {
+            background: linear-gradient(90deg, #ea580c, var(--orange));
+        }
+
+        .confidence-bar-fill.very-low {
+            background: linear-gradient(90deg, #dc2626, var(--red));
+        }
+
+        .candidate-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            border-radius: 16px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            background: var(--green-glow);
+            color: var(--green);
+            border: 1px solid rgba(34, 197, 94, 0.3);
+            animation: glow-pulse 2s infinite;
+        }
+
+        @keyframes glow-pulse {
+            0%, 100% { box-shadow: 0 0 10px var(--green-glow); }
+            50% { box-shadow: 0 0 25px var(--green-glow); }
+        }
+
+        /* Signal Breakdown */
+        .signal-breakdown {
+            margin-top: 1rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .signal-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 0;
+        }
+
+        .signal-name {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            min-width: 90px;
+            font-weight: 500;
+        }
+
+        .signal-bar-track {
+            flex: 1;
+            height: 4px;
+            background: var(--bg-secondary);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .signal-bar-fill {
+            height: 100%;
+            border-radius: 2px;
+            transition: width 0.6s ease;
+        }
+
+        .signal-score {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            font-weight: 600;
+            min-width: 36px;
+            text-align: right;
+        }
+
+        /* ── Event Timeline ───────────────────────────────────── */
+        .timeline {
+            max-height: 300px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: var(--bg-card-hover) transparent;
+        }
+
+        .timeline-event {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 8px 0;
+            animation: fadeInUp 0.3s ease;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .timeline-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-top: 5px;
+            flex-shrink: 0;
+        }
+
+        .timeline-dot.join { background: var(--green); }
+        .timeline-dot.leave { background: var(--red); }
+        .timeline-dot.speak { background: var(--cyan); }
+        .timeline-dot.webcam { background: var(--yellow); }
+        .timeline-dot.transcript { background: var(--accent); }
+        .timeline-dot.name-change { background: var(--purple); }
+        .timeline-dot.screen { background: var(--orange); }
+        .timeline-dot.default { background: var(--text-muted); }
+
+        .timeline-content {
+            flex: 1;
+        }
+
+        .timeline-text {
+            font-size: 0.8rem;
+            color: var(--text-primary);
+            line-height: 1.4;
+        }
+
+        .timeline-time {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* ── Right Panel ──────────────────────────────────────── */
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        /* Explanation Panel */
+        .explanation-text {
+            font-size: 0.8rem;
+            line-height: 1.6;
+            color: var(--text-secondary);
+            white-space: pre-wrap;
+            font-family: 'JetBrains Mono', monospace;
+            max-height: 350px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: var(--bg-card-hover) transparent;
+        }
+
+        /* Transcript Panel */
+        .transcript-list {
+            max-height: 350px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: var(--bg-card-hover) transparent;
+        }
+
+        .transcript-entry {
+            padding: 10px 0;
+            border-bottom: 1px solid var(--border);
+            animation: fadeInUp 0.3s ease;
+        }
+
+        .transcript-entry:last-child {
+            border-bottom: none;
+        }
+
+        .transcript-speaker {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--accent-light);
+            margin-bottom: 3px;
+        }
+
+        .transcript-text {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        /* ── Empty State ──────────────────────────────────────── */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 3rem;
+            text-align: center;
+            color: var(--text-muted);
+        }
+
+        .empty-state-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+
+        .empty-state-text {
+            font-size: 0.9rem;
+            max-width: 300px;
+            line-height: 1.6;
+        }
+
+        /* ── Progress Bar ─────────────────────────────────────── */
+        .progress-section {
+            padding: 8px 0;
+        }
+
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 4px;
+            background: var(--bg-secondary);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent), var(--purple));
+            border-radius: 2px;
+            transition: width 0.5s ease;
+        }
+
+        /* ── Responsive ───────────────────────────────────────── */
+        @media (max-width: 1200px) {
+            .main {
+                grid-template-columns: 1fr;
+                padding: 1rem;
+            }
+        }
+
+        /* ── Scrollbar ────────────────────────────────────────── */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--bg-card-hover); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── Confidence Chart ─────────────────────────────────── */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 180px;
+            margin-top: 8px;
+        }
+
+        .chart-container canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        .chart-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 8px;
+        }
+
+        .chart-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+        }
+
+        .chart-legend-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        /* ── Feedback Panel ───────────────────────────────────── */
+        .feedback-panel {
+            display: none;
+            padding-top: 12px;
+            border-top: 1px solid var(--border);
+            margin-top: 12px;
+        }
+
+        .feedback-panel.visible {
+            display: block;
+        }
+
+        .feedback-question {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+        }
+
+        .feedback-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .feedback-btn {
+            padding: 8px 16px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: var(--transition);
+            flex: 1;
+            text-align: center;
+        }
+
+        .feedback-btn:hover {
+            border-color: var(--accent);
+            background: var(--bg-card-hover);
+        }
+
+        .feedback-btn.correct:hover {
+            border-color: var(--green);
+            background: var(--green-glow);
+        }
+
+        .feedback-btn.wrong:hover {
+            border-color: var(--red);
+            background: var(--red-glow);
+        }
+
+        .feedback-result {
+            font-size: 0.8rem;
+            padding: 8px 12px;
+            border-radius: var(--radius-sm);
+            margin-top: 8px;
+        }
+
+        .feedback-result.success {
+            background: var(--green-glow);
+            color: var(--green);
+        }
+
+        .feedback-result.learning {
+            background: var(--yellow-glow);
+            color: var(--yellow);
+        }
+    </style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="header">
+    <div class="header-inner">
+        <div class="logo">
+            <div class="logo-icon">🔍</div>
+            <div class="logo-text">Sherlock <span>AI</span></div>
+        </div>
+        <div class="header-status">
+            <div class="status-badge">
+                <div class="status-dot" id="statusDot"></div>
+                <span id="statusText">Ready</span>
+            </div>
+            <div class="status-badge" id="eventCounter" style="display:none;">
+                📊 <span id="eventCountText">0/0 events</span>
+            </div>
+        </div>
+    </div>
+</header>
+
+<!-- Main Content -->
+<main class="main">
+
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+        <!-- Scenario Selector -->
+        <div class="card">
+            <div class="card-title">🎯 Scenarios</div>
+            <div id="scenarioList">
+                {% for s in scenarios %}
+                <div class="scenario-card" data-id="{{ s.id }}" onclick="selectScenario({{ s.id }})">
+                    <div class="scenario-name">{{ s.name }}</div>
+                    <div class="scenario-desc">{{ s.description }}</div>
+                    <div class="scenario-difficulty">{{ s.difficulty }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="card">
+            <div class="card-title">⚡ Controls</div>
+            <div class="controls">
+                <button class="btn btn-primary" id="btnNextEvent" onclick="nextEvent()" disabled>
+                    ▶ Next
+                </button>
+                <button class="btn btn-success" id="btnPlayAll" onclick="playAll()" disabled>
+                    ⏩ Play All
+                </button>
+            </div>
+            <div class="progress-section" id="progressSection" style="display:none; margin-top: 12px;">
+                <div class="progress-info">
+                    <span id="progressLabel">Progress</span>
+                    <span id="progressPct">0%</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Metadata -->
+        <div class="card" id="metadataCard" style="display:none;">
+            <div class="card-title">📋 External Metadata</div>
+            <div class="metadata-grid">
+                <div class="metadata-item">
+                    <span class="metadata-label">Candidate Name</span>
+                    <span class="metadata-value" id="metaCandidateName">—</span>
+                </div>
+                <div class="metadata-item">
+                    <span class="metadata-label">Candidate Email</span>
+                    <span class="metadata-value" id="metaCandidateEmail">—</span>
+                </div>
+                <div class="metadata-item">
+                    <span class="metadata-label">Interviewer(s)</span>
+                    <span class="metadata-value" id="metaInterviewers">—</span>
+                </div>
+                <div class="metadata-item">
+                    <span class="metadata-label">Scheduled Time</span>
+                    <span class="metadata-value" id="metaScheduledTime">—</span>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Center Panel -->
+    <section class="center">
+        <!-- Participants -->
+        <div class="card">
+            <div class="card-title">👥 Participants & Confidence</div>
+            <div class="participant-grid" id="participantGrid">
+                <div class="empty-state">
+                    <div class="empty-state-icon">🔍</div>
+                    <div class="empty-state-text">
+                        Select a scenario from the left panel and click <strong>Next</strong> or <strong>Play All</strong> to begin analysis.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Event Timeline -->
+        <div class="card">
+            <div class="card-title">📡 Event Timeline</div>
+            <div class="timeline" id="timeline">
+                <div class="empty-state" style="padding: 1.5rem;">
+                    <div class="empty-state-text" style="color: var(--text-muted); font-size: 0.8rem;">
+                        Events will appear here as the meeting progresses...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Right Panel -->
+    <aside class="right-panel">
+        <!-- AI Reasoning -->
+        <div class="card">
+            <div class="card-title">🧠 AI Reasoning</div>
+            <div class="explanation-text" id="explanationText">
+                Waiting for analysis...
+            </div>
+            <div class="feedback-panel" id="feedbackPanel">
+                <div class="feedback-question">Was the candidate identification correct?</div>
+                <div class="feedback-buttons">
+                    <button class="feedback-btn correct" onclick="submitFeedback(true)">✅ Correct</button>
+                    <button class="feedback-btn wrong" onclick="submitFeedback(false)">❌ Wrong</button>
+                </div>
+                <div id="feedbackResult"></div>
+            </div>
+        </div>
+
+        <!-- Confidence Over Time Chart -->
+        <div class="card">
+            <div class="card-title">📈 Confidence Over Time</div>
+            <div class="chart-container">
+                <canvas id="confidenceChart"></canvas>
+            </div>
+            <div class="chart-legend" id="chartLegend"></div>
+        </div>
+
+        <!-- Live Transcript -->
+        <div class="card">
+            <div class="card-title">💬 Live Transcript</div>
+            <div class="transcript-list" id="transcriptList">
+                <div class="empty-state" style="padding: 1.5rem;">
+                    <div class="empty-state-text" style="color: var(--text-muted); font-size: 0.8rem;">
+                        Transcript will appear as participants speak...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+</main>
+
+<script>
+    // ── State ──────────────────────────────────────────────────
+    let ws = null;
+    let activeScenarioId = null;
+    let isPlaying = false;
+    let confidenceHistory = [];  // for chart
+    let chartColors = {};
+
+    // ── WebSocket ──────────────────────────────────────────────
+    function connectWebSocket() {
+        const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        ws = new WebSocket(`${protocol}//${location.host}/ws`);
+
+        ws.onopen = () => console.log('WebSocket connected');
+        ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            if (data.type === 'update') {
+                handleUpdate(data);
+            }
+        };
+        ws.onclose = () => {
+            console.log('WebSocket disconnected, reconnecting...');
+            setTimeout(connectWebSocket, 2000);
+        };
+    }
+
+    connectWebSocket();
+
+    // ── Scenario Selection ─────────────────────────────────────
+    async function selectScenario(id) {
+        // Update UI
+        document.querySelectorAll('.scenario-card').forEach(c => c.classList.remove('active'));
+        document.querySelector(`.scenario-card[data-id="${id}"]`).classList.add('active');
+
+        // Start scenario
+        const res = await fetch(`/api/scenario/${id}/start`, { method: 'POST' });
+        const data = await res.json();
+
+        activeScenarioId = id;
+
+        // Update metadata
+        document.getElementById('metadataCard').style.display = '';
+        document.getElementById('metaCandidateName').textContent = data.metadata.candidate_name || '—';
+        document.getElementById('metaCandidateEmail').textContent = data.metadata.candidate_email || '—';
+        document.getElementById('metaInterviewers').textContent = data.metadata.interviewer_names?.join(', ') || '—';
+        document.getElementById('metaScheduledTime').textContent = data.metadata.scheduled_time ?
+            new Date(data.metadata.scheduled_time).toLocaleTimeString() : '—';
+
+        // Enable controls
+        document.getElementById('btnNextEvent').disabled = false;
+        document.getElementById('btnPlayAll').disabled = false;
+
+        // Reset displays
+        document.getElementById('participantGrid').innerHTML = `
+            <div class="empty-state">
+                <div class="empty-state-icon">⏳</div>
+                <div class="empty-state-text">Scenario "${data.scenario}" ready.<br>Click <strong>Next</strong> to process events one by one, or <strong>Play All</strong> for the full simulation.</div>
+            </div>`;
+        document.getElementById('timeline').innerHTML = '';
+        document.getElementById('explanationText').textContent = 'Waiting for first event...';
+        document.getElementById('transcriptList').innerHTML = '';
+        document.getElementById('progressSection').style.display = '';
+        document.getElementById('eventCounter').style.display = '';
+        document.getElementById('feedbackPanel').classList.remove('visible');
+        document.getElementById('feedbackResult').innerHTML = '';
+        confidenceHistory = [];
+        chartColors = {};
+        clearChart();
+        updateProgress(0, data.total_events);
+        setStatus('ready', 'Ready');
+    }
+
+    // ── Event Controls ─────────────────────────────────────────
+    async function nextEvent() {
+        const res = await fetch('/api/scenario/next-event', { method: 'POST' });
+        const data = await res.json();
+        if (data.status === 'complete') {
+            setStatus('complete', 'Complete');
+            document.getElementById('btnNextEvent').disabled = true;
+            document.getElementById('btnPlayAll').disabled = true;
+        }
+    }
+
+    async function playAll() {
+        isPlaying = true;
+        setStatus('active', 'Analyzing...');
+        document.getElementById('btnPlayAll').disabled = true;
+        document.getElementById('btnNextEvent').disabled = true;
+
+        const res = await fetch('/api/scenario/play-all', { method: 'POST' });
+        const data = await res.json();
+
+        isPlaying = false;
+        setStatus('complete', 'Complete');
+    }
+
+    // ── Handle Updates ─────────────────────────────────────────
+    function handleUpdate(data) {
+        setStatus('active', 'Analyzing...');
+
+        // Update progress
+        updateProgress(data.events_processed, data.total_events);
+
+        // Update event timeline
+        addTimelineEvent(data.event);
+
+        // Update participants
+        renderParticipants(data.verdicts, data.participants);
+
+        // Update explanation (show top candidate)
+        updateExplanation(data.verdicts);
+
+        // Update transcript
+        renderTranscript(data.transcript);
+
+        // Update confidence chart
+        if (data.confidence_history) {
+            confidenceHistory = data.confidence_history;
+            renderChart();
+        }
+
+        // Check completion
+        if (data.events_processed >= data.total_events) {
+            setStatus('complete', 'Analysis Complete');
+            document.getElementById('btnNextEvent').disabled = true;
+            document.getElementById('btnPlayAll').disabled = true;
+            document.getElementById('feedbackPanel').classList.add('visible');
+        }
+    }
+
+    // ── Render Functions ───────────────────────────────────────
+    function renderParticipants(verdicts, participants) {
+        const grid = document.getElementById('participantGrid');
+
+        if (!verdicts || verdicts.length === 0) {
+            return;
+        }
+
+        let html = '';
+        for (const v of verdicts) {
+            const p = participants[v.participant_id] || {};
+            const confLevel = getConfidenceLevel(v.confidence);
+            const initials = getInitials(v.display_name);
+            const avatarColors = getAvatarGradient(v.participant_id);
+
+            html += `
+            <div class="participant-card ${v.is_predicted_candidate ? 'candidate' : ''} ${confLevel}">
+                <div class="participant-header">
+                    <div class="participant-info">
+                        <div class="participant-avatar" style="background: ${avatarColors}">
+                            ${initials}
+                        </div>
+                        <div>
+                            <div class="participant-name">${escapeHtml(v.display_name)}</div>
+                            <div class="participant-meta">
+                                ${p.is_webcam_on ? '<span class="participant-badge badge-webcam">📷 Webcam</span>' : ''}
+                                ${p.is_speaking ? '<span class="participant-badge badge-speaking">🎤 Speaking</span>' : ''}
+                                ${p.is_screen_sharing ? '<span class="participant-badge badge-screen">🖥️ Screen</span>' : ''}
+                                ${p.name_history && p.name_history.length > 1 ? `<span style="font-size:0.7rem; color: var(--purple)">📝 ${p.name_history.length} names</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    ${v.is_predicted_candidate ? '<span class="candidate-tag">✓ CANDIDATE</span>' : ''}
+                </div>
+
+                <div class="confidence-section">
+                    <div class="confidence-header">
+                        <span class="confidence-label">Candidate Likelihood</span>
+                        <span class="confidence-value ${confLevel}">${v.confidence_pct}%</span>
+                    </div>
+                    <div class="confidence-bar-track">
+                        <div class="confidence-bar-fill ${confLevel}" style="width: ${v.confidence_pct}%"></div>
+                    </div>
+                </div>
+
+                <div class="signal-breakdown">
+                    ${v.signal_breakdown.map(s => `
+                        <div class="signal-row">
+                            <span class="signal-name">${formatSignalName(s.signal_name)}</span>
+                            <div class="signal-bar-track">
+                                <div class="signal-bar-fill" style="width: ${s.score_pct}%; background: ${getSignalColor(s.score)}"></div>
+                            </div>
+                            <span class="signal-score" style="color: ${getSignalColor(s.score)}">${s.score_pct}%</span>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>`;
+        }
+
+        grid.innerHTML = html;
+    }
+
+    function addTimelineEvent(event) {
+        const timeline = document.getElementById('timeline');
+
+        // Remove empty state on first event
+        if (timeline.querySelector('.empty-state')) {
+            timeline.innerHTML = '';
+        }
+
+        const dotClass = getEventDotClass(event.event_type);
+        const time = new Date(event.timestamp).toLocaleTimeString();
+
+        const div = document.createElement('div');
+        div.className = 'timeline-event';
+        div.innerHTML = `
+            <div class="timeline-dot ${dotClass}"></div>
+            <div class="timeline-content">
+                <div class="timeline-text">${escapeHtml(event.description || event.event_type)}</div>
+                <div class="timeline-time">${time}</div>
+            </div>`;
+
+        timeline.prepend(div);  // newest first
+    }
+
+    function updateExplanation(verdicts) {
+        const el = document.getElementById('explanationText');
+        if (!verdicts || verdicts.length === 0) return;
+
+        // Show the predicted candidate's explanation, or the top one
+        const candidate = verdicts.find(v => v.is_predicted_candidate) || verdicts[0];
+        el.textContent = candidate.explanation;
+    }
+
+    function renderTranscript(transcript) {
+        const el = document.getElementById('transcriptList');
+        if (!transcript || transcript.length === 0) return;
+
+        let html = '';
+        for (const t of transcript) {
+            html += `
+            <div class="transcript-entry">
+                <div class="transcript-speaker">${escapeHtml(t.speaker)}</div>
+                <div class="transcript-text">${escapeHtml(t.text)}</div>
+            </div>`;
+        }
+        el.innerHTML = html;
+        el.scrollTop = el.scrollHeight;
+    }
+
+    // ── Helpers ────────────────────────────────────────────────
+    function setStatus(type, text) {
+        const dot = document.getElementById('statusDot');
+        const txt = document.getElementById('statusText');
+        dot.className = 'status-dot' + (type === 'active' ? ' active' : '');
+        txt.textContent = text;
+    }
+
+    function updateProgress(current, total) {
+        const pct = total > 0 ? Math.round((current / total) * 100) : 0;
+        document.getElementById('progressFill').style.width = pct + '%';
+        document.getElementById('progressPct').textContent = pct + '%';
+        document.getElementById('eventCountText').textContent = `${current}/${total} events`;
+    }
+
+    function getConfidenceLevel(conf) {
+        if (conf >= 0.7) return 'high';
+        if (conf >= 0.45) return 'medium';
+        if (conf >= 0.25) return 'low';
+        return 'very-low';
+    }
+
+    function getSignalColor(score) {
+        if (score >= 0.7) return 'var(--green)';
+        if (score >= 0.45) return 'var(--yellow)';
+        if (score >= 0.25) return 'var(--orange)';
+        return 'var(--red)';
+    }
+
+    function formatSignalName(name) {
+        const map = {
+            'name_match': '🏷️ Name',
+            'behavior': '👁️ Behavior',
+            'transcript': '💬 Transcript',
+            'llm_analysis': '🤖 LLM',
+        };
+        return map[name] || name;
+    }
+
+    function getEventDotClass(type) {
+        if (type.includes('join')) return 'join';
+        if (type.includes('leave')) return 'leave';
+        if (type.includes('speaking')) return 'speak';
+        if (type.includes('webcam')) return 'webcam';
+        if (type.includes('transcript')) return 'transcript';
+        if (type.includes('name_change')) return 'name-change';
+        if (type.includes('screen')) return 'screen';
+        return 'default';
+    }
+
+    function getInitials(name) {
+        return name.split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase();
+    }
+
+    function getAvatarGradient(pid) {
+        const gradients = [
+            'linear-gradient(135deg, #6366f1, #a855f7)',
+            'linear-gradient(135deg, #06b6d4, #3b82f6)',
+            'linear-gradient(135deg, #f97316, #ef4444)',
+            'linear-gradient(135deg, #22c55e, #06b6d4)',
+            'linear-gradient(135deg, #eab308, #f97316)',
+            'linear-gradient(135deg, #ec4899, #a855f7)',
+        ];
+        const hash = pid.split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+        return gradients[hash % gradients.length];
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    // ── Confidence Chart ───────────────────────────────────────
+    const CHART_COLORS = [
+        '#6366f1', '#22c55e', '#f97316', '#06b6d4', '#eab308', '#ec4899',
+    ];
+
+    function clearChart() {
+        const canvas = document.getElementById('confidenceChart');
+        const ctx = canvas.getContext('2d');
+        canvas.width = canvas.offsetWidth * 2;
+        canvas.height = canvas.offsetHeight * 2;
+        ctx.scale(2, 2);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        document.getElementById('chartLegend').innerHTML = '';
+    }
+
+    function renderChart() {
+        const canvas = document.getElementById('confidenceChart');
+        if (!canvas || confidenceHistory.length === 0) return;
+
+        const ctx = canvas.getContext('2d');
+        const w = canvas.offsetWidth;
+        const h = canvas.offsetHeight;
+        canvas.width = w * 2;
+        canvas.height = h * 2;
+        ctx.scale(2, 2);
+
+        const pad = { top: 10, right: 10, bottom: 25, left: 35 };
+        const chartW = w - pad.left - pad.right;
+        const chartH = h - pad.top - pad.bottom;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Draw grid lines
+        ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+        ctx.lineWidth = 0.5;
+        for (let pct = 0; pct <= 100; pct += 25) {
+            const y = pad.top + chartH * (1 - pct / 100);
+            ctx.beginPath();
+            ctx.moveTo(pad.left, y);
+            ctx.lineTo(w - pad.right, y);
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(255,255,255,0.3)';
+            ctx.font = '9px JetBrains Mono, monospace';
+            ctx.textAlign = 'right';
+            ctx.fillText(pct + '%', pad.left - 5, y + 3);
+        }
+
+        // Collect all participant IDs
+        const allPids = new Set();
+        confidenceHistory.forEach(entry => {
+            Object.keys(entry.scores).forEach(pid => allPids.add(pid));
+        });
+
+        // Assign colors
+        let colorIdx = 0;
+        allPids.forEach(pid => {
+            if (!chartColors[pid]) {
+                chartColors[pid] = CHART_COLORS[colorIdx % CHART_COLORS.length];
+                colorIdx++;
+            }
+        });
+
+        // Draw lines for each participant
+        const n = confidenceHistory.length;
+        allPids.forEach(pid => {
+            const color = chartColors[pid];
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+
+            let started = false;
+            for (let i = 0; i < n; i++) {
+                const entry = confidenceHistory[i];
+                const score = entry.scores[pid];
+                if (!score) continue;
+
+                const x = pad.left + (i / Math.max(1, n - 1)) * chartW;
+                const y = pad.top + chartH * (1 - score.confidence);
+
+                if (!started) {
+                    ctx.moveTo(x, y);
+                    started = true;
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            }
+            ctx.stroke();
+
+            // Draw dots at each point
+            for (let i = 0; i < n; i++) {
+                const entry = confidenceHistory[i];
+                const score = entry.scores[pid];
+                if (!score) continue;
+
+                const x = pad.left + (i / Math.max(1, n - 1)) * chartW;
+                const y = pad.top + chartH * (1 - score.confidence);
+
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        });
+
+        // X-axis label
+        ctx.fillStyle = 'rgba(255,255,255,0.3)';
+        ctx.font = '9px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Events →', w / 2, h - 2);
+
+        // Legend
+        const legendEl = document.getElementById('chartLegend');
+        let legendHtml = '';
+        allPids.forEach(pid => {
+            const lastEntry = confidenceHistory[confidenceHistory.length - 1];
+            const name = lastEntry?.scores[pid]?.display_name || pid;
+            legendHtml += `
+                <div class="chart-legend-item">
+                    <div class="chart-legend-dot" style="background: ${chartColors[pid]}"></div>
+                    ${escapeHtml(name)}
+                </div>`;
+        });
+        legendEl.innerHTML = legendHtml;
+    }
+
+    // ── Feedback ───────────────────────────────────────────────
+    async function submitFeedback(wasCorrect) {
+        const resultEl = document.getElementById('feedbackResult');
+        
+        const body = {
+            was_correct: wasCorrect,
+            scenario_id: activeScenarioId,
+        };
+
+        try {
+            const res = await fetch('/api/feedback', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+            const data = await res.json();
+
+            if (wasCorrect) {
+                resultEl.innerHTML = `<div class="feedback-result success">✅ Thanks! Prediction confirmed as correct.</div>`;
+            } else {
+                resultEl.innerHTML = `<div class="feedback-result learning">📊 Thanks! Signal weights adjusted for future predictions. (${data.feedback_count} feedback entries recorded)</div>`;
+            }
+        } catch (e) {
+            resultEl.innerHTML = `<div class="feedback-result" style="color: var(--red)">Failed to submit feedback.</div>`;
+        }
+
+        // Hide buttons after feedback
+        document.querySelector('.feedback-buttons').style.display = 'none';
+    }
+</script>
+
+</body>
+</html>
